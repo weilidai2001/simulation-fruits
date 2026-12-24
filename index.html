@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9cfbf">
+<title>Fruit, Rearranged</title>
+<meta name="description" content="A lime becomes an armchair, an apple becomes a whale. Fourteen 3D animations that take fruit apart and put it back together as something else.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fruit, Rearranged">
+<meta property="og:description" content="A lime becomes an armchair, an apple becomes a whale. Fourteen 3D animations of fruit turning into something else.">
+<meta property="og:url" content="https://weilidai2001.github.io/simulation-fruits/">
+<meta property="og:image" content="https://weilidai2001.github.io/simulation-fruits/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%236d8a17'/%3E%3Ccircle cx='16' cy='16' r='12.4' fill='%23eef2cf'/%3E%3Cg fill='%23a9c63c'%3E%3Cpath id='a' d='M16 14.6 12.2 6.4a10.6 10.6 0 0 1 7.6 0z'/%3E%3Cuse href='%23a' transform='rotate(60 16 16)'/%3E%3Cuse href='%23a' transform='rotate(120 16 16)'/%3E%3Cuse href='%23a' transform='rotate(180 16 16)'/%3E%3Cuse href='%23a' transform='rotate(240 16 16)'/%3E%3Cuse href='%23a' transform='rotate(300 16 16)'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<header>
+  <h1>Fruit, Rearranged</h1>
+  <button id="about" class="text" aria-expanded="false" aria-controls="note">About</button>
+</header>
+<div id="note" hidden>
+  <p>Inspired by a set of food-sculpture prints on a café wall. Each piece starts as the real ingredient and is cut, peeled, stacked or sprouted into its picture.</p>
+  <p>Everything here is drawn by code in your browser. It is a fan-made tribute and is not connected with any café.</p>
+  <p>Drag to look around, or swipe to the next picture. Tap a picture to play it again. <kbd>←</kbd> <kbd>→</kbd> change picture, <kbd>space</kbd> pauses. <a href="https://github.com/weilidai2001/simulation-fruits">Source code</a></p>
+</div>
+<main>
+  <div id="morph">
+    <button id="play" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.2v13.6L19 12z"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button>
+    <label for="scrub" id="from"></label>
+    <input id="scrub" type="range" min="0" max="100" step="any" value="0">
+    <label for="scrub" id="to"></label>
+  </div>
+  <nav aria-label="Pictures">
+    <button id="prev" class="round" aria-label="Previous picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.8 5.5 8.3 12l6.5 6.5" class="line"/></svg></button>
+    <ol id="strip"></ol>
+    <button id="next" class="round" aria-label="Next picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.2 5.5 6.5 6.5-6.5 6.5" class="line"/></svg></button>
+  </nav>
+  <p id="say" class="hide" aria-live="polite"></p>
+</main>
+<p id="load">Washing the fruit…</p>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
