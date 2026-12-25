@@ -22,11 +22,11 @@ export function cherry(parent) {
     bump: 'return .008*vnoise(p*9.);',
     surf: 'float n=fbm(p*1.7+4.); col=mix(vec3(.30,.006,.016),vec3(.55,.018,.022),n*1.3); col=mix(col,vec3(.60,.22,.04),.45*smoothstep(1.05,1.6,p.y+n*.4)); col=mix(col,vec3(.13,.05,.02),1.-smoothstep(.10,.2,length(p.xz)+max(0.,p.y+1.2))); if(!gl_FrontFacing) col=vec3(.80,.55,.36)*(.75+.4*fbm(p*4.)); rough=gl_FrontFacing?.2:.6;',
   });
-  const halves = [-1, 1].map((s) => { const h = group(g), geo = sheet(48, 36, (u, v) => { const a = u * Math.PI, b = (v - 0.5) * Math.PI, r = 1.3 * (1 - 0.05 * Math.exp(-(((u - 1) / 0.06) ** 2))); return V(s * Math.sin(a) * Math.cos(b) * r, Math.cos(a) * r * 1.12, Math.sin(a) * Math.sin(b) * r); }, { flip: s > 0 }); mesh(geo, skin, h); return { h, s }; });
-  const top = group(g), stem = new Sweep(20, 8); stem.set(curve([V(0, 1.4, 0), V(0.05, 1.8, 0), V(0.25, 2.2, 0)]), (s) => 0.075 + 0.03 * s); mesh(stem.geo, plain('#6b6a2c'), top);
+  const halves = [-1, 1].map((s) => { const h = group(g), geo = sheet(48, 36, (u, v) => { const a = u * Math.PI, b = (v - 0.5) * Math.PI, r = 1.3 * (1 - 0.05 * Math.exp(-(((u - 1) / 0.06) ** 2))); return V(s * Math.sin(a) * Math.cos(b) * r, Math.cos(a) * r * 1.12, Math.sin(a) * Math.sin(b) * r); }, { flip: s > 0 }); h.name = s < 0 ? 'skinL' : 'skinR'; mesh(geo, skin, h); return { h, s }; });
+  const top = group(g); top.name = 'top'; const stem = new Sweep(20, 8); stem.set(curve([V(0, 1.4, 0), V(0.05, 1.8, 0), V(0.25, 2.2, 0)]), (s) => 0.075 + 0.03 * s); mesh(stem.geo, plain('#6b6a2c'), top);
   const leaf = (L, W) => sheet(60, 20, (u, v) => { const a = (v - 0.5) * 2, w = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.85))), 0.8) * W + 0.015; return V(a * w, u * L, 0.25 * u * u * -L * 0.6 + a * a * 0.12 + 0.07 * Math.sin(u * 16) * Math.abs(a)); });
   for (const [x, z, L] of [[1.15, 0.2, 2.3], [-1.0, -0.2, 2.0]]) { const l = mesh(leaf(L, 0.62), leafMat('coffee'), top); l.position.set(0.12, 1.95, 0); l.rotation.set(-0.35, z, -x); }
-  return { g, pose(open) { const a = seg(open, 0, 0.55, ease.back), fall = seg(open, 0.4, 1, ease.in); for (const { h, s } of halves) { h.rotation.z = -s * a * 1.15; h.position.set(s * (a * 1.1 + fall * 2.4), -a * 0.5 - fall * 9, a * 0.7 + fall); h.rotation.y = s * fall * 2; h.visible = open < 1; } top.position.set(0, a * 0.7 - fall * 10, -a * 0.2 + fall); top.rotation.z = fall * 1.4; top.visible = open < 1; } };
+  return { g, pose(open) { const a = seg(open, 0, 0.55, ease.back), fall = seg(open, 0.4, 1, ease.in); for (const { h, s } of halves) { h.rotation.z = -s * a * 1.15; h.position.set(s * (a * 1.1 + fall * 2.4), -a * 0.5 - fall * 9, a * 0.7 + fall); h.rotation.y = s * fall * 2; h.visible = open < 1; } top.position.set(fall * 1.2, a * 0.7 + fall * 9, -a * 0.2 + fall * 2.4); top.rotation.z = -fall * 0.7; top.visible = open < 1; } };
 }
 
 /** Short painted strokes that burst outwards. list: [x0, y0, x1, y1] on the photo, inside end first. */
@@ -42,7 +42,7 @@ export function rays(parent, list, color, width = 0.2) {
 
 /** Open hessian sack, heaped with beans. Flattening it (squash 0..1) leaves the outline returned in `outline`. */
 export function sack(parent, w, h, color, seed = 1) {
-  const g = group(parent), body = group(g), mat = hessian(color), f = rng(seed);
+  const g = group(parent), body = group(g); body.name = `sack${seed}`; const mat = hessian(color), f = rng(seed);
   const half = profile([[0, 0.72], [0.05, 0.93], [0.3, 1.02], [0.62, 0.95], [0.84, 0.8], [0.93, 0.9], [1, 0.86]]);
   const geo = sheet(60, 90, (u, v) => { const a = v * Math.PI * 2, y = Math.max(0, u), c = Math.cos(a), s = Math.sin(a), folds = 0.05 * smooth(0.35, 0.85, u) * Math.sin(a * 11 + seed) + (noise(c * 1.5 + 4 + seed, s * 1.5 + 4, u * 3) - 0.5) * 0.16; const r = half(y) * (1 + folds * (1 - Math.abs(c) * 0.6)); return V((c * r * w) / 2, (y - 0.5) * h, s * r * w * 0.36); }, { flip: true });
   const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * w * 1.35, uv.getX(i) * h * 0.5);

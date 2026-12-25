@@ -25,29 +25,30 @@ export default {
     const root = group(), rig = group(root), sprig = group(rig); rig.position.copy(P(487, 470, 0.15));
     const leaves = [];
     NODES.forEach((n, i) => n.leaves.forEach((o, j) => {
-      const az = group(sprig), tilt = group(az), m = mesh(mintLeaf(o.l - (n.light ? 0.25 : 0.5), n.W, i * 3 + j * 1.7), leafMat(n.light ? 'mintlight' : 'mint'), tilt);
+      const az = group(sprig); az.name = `leaf${i}${j}`; const tilt = group(az), m = mesh(mintLeaf(o.l - (n.light ? 0.25 : 0.5), n.W, i * 3 + j * 1.7), leafMat(n.light ? 'mintlight' : 'mint'), tilt);
       leaves.push({ gap: n.light ? 0.25 : 0.5, az, tilt, m, n, i, to: o.a - Math.PI / 2, from: (i % 2) * Math.PI / 2 + j * Math.PI + 0.62, s0: lerp(0.98, 0.62, i / 3) });
     }));
     const st = new Sweep(40, 10), stem = mesh(st.geo, plain('#6f8a35', { roughness: 0.6 }), sprig);
     const ruff = mesh(sheet(24, 144, (u, v) => { const a = v * Math.PI * 2, r = 0.12 + u * 0.72 * (1 + 0.06 * Math.sin(a * 13)); return V(Math.cos(a) * r, 0.05 * Math.sin(a * 36) * u - 0.06 * u, Math.sin(a) * r); }), fruit({ side: THREE.DoubleSide, roughness: 0.6, glow: [0.7, 0.7, 0.05], glowK: 0.25, surf: 'float r=length(p.xz), a=atan(p.z,p.x); col=mix(vec3(.62,.60,.03),vec3(.44,.52,.03),smoothstep(.2,.85,r)); col*=.72+.4*smoothstep(-1.,1.,sin(a*36.));' }), sprig);
     const bud = fruit({ roughness: 0.5, glow: [0.2, 0.55, 0.05], glowK: 0.25, surf: 'float n=fbm(p*5.); col=mix(vec3(.04,.17,.03),vec3(.12,.33,.05),n*1.3);' }), budGeo = radial((d) => 0.235 * (1 - 0.1 * d.y + 0.04 * Math.abs(d.x)), 12);
-    const buds = [[476, 433], [478, 470], [528, 470], [476, 508]].map(([x, y], i) => { const b = mesh(budGeo, bud, sprig), p = P(x, y).sub(C); return { b, to: V(p.x, 0.72 + (i === 1 ? 0.2 : 0), -p.y), from: V([0.1, 0, -0.1, 0.05][i], [0.1, 0.34, 0.12, 0.05][i], [0.09, 0, 0.04, -0.12][i]) }; });
-    const up = V();
+    const buds = [[476, 433], [478, 470], [528, 470], [476, 508]].map(([x, y], i) => { const b = Object.assign(mesh(budGeo, bud, sprig), { name: `bud${i}` }), p = P(x, y).sub(C); return { b, to: V(p.x, 1.17 + (i === 1 ? 0.33 : 0), -p.y), from: V([-0.06, 0, 0.19, -0.06][i], [0.3, 0.52, 0.3, 0.3][i], [-0.18, 0, 0.02, 0.18][i]) }; });
+    stem.name = 'stem'; ruff.name = 'ruff'; const up = V();
     return {
       root,
       pose(t, k, time) {
-        // tip the sprig until we look straight down on it, then let the leaves fold open
-        const tipk = seg(t, 0.12, 0.62), open = seg(t, 0.3, 0.86), breathe = k * 0.05 * Math.sin(time * 1.4), s = 1 - tipk;
+        // tip the sprig until we look straight down on it, fold the leaves open, turn them, and only then stack them:
+        // while they are flat at different heights they can't cut through each other
+        const tipk = seg(t, 0.08, 0.44), pack = seg(t, 0.62, 0.92), breathe = k * 0.05 * Math.sin(time * 1.4), s = 1 - tipk;
         rig.rotation.set(lerp(0.42, Math.PI / 2, tipk), 0, 0.12 * s); sprig.rotation.y = -0.25 * s + k * 0.16 * Math.sin(time * 0.6);
-        rig.position.y = lerp(P(0, 560).y, P(0, 465).y, tipk); rig.position.z = 0.15 + 1.6 * s;
+        rig.position.y = lerp(P(0, 560).y, P(0, 465).y, tipk); rig.position.z = 0.15 + 0.75 * s + Math.sin(rig.rotation.x) * lerp(4.0, 0.05, pack); // the foot of the stem stays in front of the board
         for (const l of leaves) {
-          const m = seg(t, 0.28 + (3 - l.i) * 0.05, 0.72 + (3 - l.i) * 0.05);
-          l.az.position.y = lerp(l.n.y, l.n.z, tipk); let d = l.to - l.from; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
-          l.az.rotation.y = l.from + d * m; l.tilt.rotation.x = lerp(1.22 - l.i * 0.2, 1.5, m) + breathe * (1 + l.i * 0.4) * -1; l.m.scale.setScalar(lerp(l.s0, 1, m)); l.m.morphTargetInfluences[0] = m; l.m.position.y = l.gap * m;
+          const m = seg(t, 0.2 + l.i * 0.035, 0.46 + l.i * 0.035), turn = seg(t, 0.42 + l.i * 0.03, 0.7 + l.i * 0.03);
+          l.az.position.y = lerp(l.n.y, l.n.z, pack); let d = l.to - l.from; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+          l.az.rotation.y = l.from + d * turn; l.tilt.rotation.x = lerp(1.22 - l.i * 0.2, 1.5, m) + breathe * (1 + l.i * 0.4) * -1; l.m.scale.setScalar(lerp(l.s0, 1, m)); l.m.morphTargetInfluences[0] = m; l.m.position.y = l.gap * m;
         }
-        const top = lerp(1.95, 0.5, tipk), low = lerp(-4.0, -0.05, tipk); st.set((x) => up.set(0.12 * Math.sin(x * 3) * s, lerp(low, top, x), 0), (x) => lerp(0.1, 0.05, x)); stem.visible = tipk < 0.999;
-        ruff.position.y = lerp(1.9, 0.6, tipk); ruff.scale.setScalar(Math.max(0.05, seg(t, 0.45, 0.85, ease.back))); ruff.visible = t > 0.45;
-        for (const b of buds) { const m = seg(t, 0.45, 0.85); b.b.position.copy(b.from); b.b.position.y += lerp(1.95, 0.35, tipk); b.b.position.lerp(b.to, m); b.b.scale.setScalar(lerp(0.55, 1, m)); }
+        const top = lerp(1.95, 0.5, pack), low = lerp(-4.0, -0.05, pack); st.set((x) => up.set(0.12 * Math.sin(x * 3) * s, lerp(low, top, x), 0), (x) => lerp(0.1, 0.05, x)); stem.visible = pack < 0.999;
+        ruff.position.y = lerp(2.0, 0.9, pack) + k * 0.07; ruff.scale.setScalar(Math.max(0.05, seg(t, 0.58, 0.88, ease.back))); ruff.visible = t > 0.58;
+        for (const b of buds) { const m = seg(t, 0.56, 0.86); b.b.position.copy(b.from); b.b.position.y += 1.95; b.b.position.x = lerp(b.from.x, b.to.x, m); b.b.position.z = lerp(b.from.z, b.to.z, m); b.b.position.y = lerp(b.b.position.y + 0.25 * m, b.to.y, pack) + k * 0.07; b.b.scale.setScalar(lerp(0.55, 1, m)); }
       },
     };
   },

@@ -33,29 +33,29 @@ export default {
   id: 'whale', from: 'Apple', to: 'Whale', accent: '#6f8f1a', secs: 8.5, floor: { y: floorY, tilt, z: 4 },
   build() {
     const root = group(), rig = group(root), mat = appleMat(false);
-    const b = mesh(nets(body, V(-1.95, -1.05, -1.95), V(1.95, 1.95, 1.95), 84), mat, rig);
-    const mk = (f, c, g, turn, to, q) => { const m = appleMat(true), o = mesh(morphSolid({ f, c, g, turn, skin, detail: 34, keep: (e) => smooth(-0.1, -0.5, e.z) * 0.9 }), m, root); return { o, m, c, to, q: q.clone().multiply(turn) }; };
+    const b = mesh(nets(body, V(-1.95, -1.05, -1.95), V(1.95, 1.95, 1.95), 84), mat, rig); b.name = 'body';
+    const mk = (f, c, g, turn, to, q) => { const m = appleMat(true), o = mesh(morphSolid({ f, c, g, turn, skin, detail: 34, keep: (e) => smooth(-0.1, -0.5, e.z) * 0.9 }), m, root); o.name = f === wedge ? 'wedge' : 'heel'; return { o, m, c, to, q: q.clone().multiply(turn) }; };
     const z = (a) => new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a);
     const uncut = mesh(morphSolid({ f: skin, skin, detail: 44 }), mat, rig);
-    const wc = V(-0.62, 0.62, 0.05), hc = V(0.05, -1.3, 0.1);
-    const w = mk(wedge, wc, fluke(1, 0.8, 1.2), z(-0.9), V(1.2, 1.2, -1.55), z(0.24)), h = mk(heel, hc, fluke(-1, 0.72, 1.36), new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.45, 0, 0)), V(2.92, 0.86, -1.45), z(-0.98));
+    const wc = V(-0.31, 0.87, 0.13), hc = V(0.05, -1.3, 0.1);
+    const w = mk(wedge, wc, fluke(1, 0.8, 1.2), z(-0.9), V(1.2, 1.2, -1.55), z(0.24)), h = mk(heel, hc, fluke(-1, 0.72, 1.36), new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.45, 0, 0)), V(2.92, 0.95, -1.45), z(-0.98));
     const stalk = new Sweep(16, 8), foot = S.clone().multiplyScalar(R * 0.55); stalk.set(curve([V(), S.clone().multiplyScalar(0.45), S.clone().multiplyScalar(0.95).add(V(0.12, 0.05, 0))]), (s) => 0.05 + 0.03 * s * s); const stem = mesh(stalk.geo, plain('#4a3518', { roughness: 0.8 }), rig); stem.position.copy(foot);
     // the whole apple stands on its heel; rolling it brings the stalk end round to face us
-    const q0 = new THREE.Quaternion().setFromUnitVectors(S, V(0.1, 1, 0.08).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(S, 0.5)), rest = V(-1.72, 0.98, 0.15), start = V(0, 1.72, 0.3), c = V(), A = { p: V(), q: null }, B = {}, q = new THREE.Quaternion();
+    const q0 = new THREE.Quaternion().setFromUnitVectors(S, V(0.1, 1, 0.08).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(S, 0.5)), rest = V(-1.72, 0.98, 0.15), start = V(0, 1.72, 0.3), slide = up.clone().add(low).normalize().applyQuaternion(q0), c = V(), A = { p: V(), q: null }, B = {}, q = new THREE.Quaternion();
+    const from = wc.clone().applyQuaternion(q0).add(start), out = from.clone().addScaledVector(slide, 2.7), over = curve([from, from.clone().addScaledVector(slide, 0.9), from.clone().addScaledVector(slide, 1.8), out, V(-3.1, 4.4, 0.35), V(-1.2, 5.3, 0.1), V(0.7, 4.5, -0.8), V(1.15, 2.7, -1.5), w.to]);
     return {
       root,
       pose(t, k, time) {
-        const roll = seg(t, 0.3, 0.6), mouth = seg(t, 0.1, 0.24, ease.out), off = seg(t, 0.16, 0.3, ease.out), drop = seg(t, 0.44, 0.62, ease.bounce);
+        const roll = seg(t, 0.36, 0.62), off = seg(t, 0.13, 0.27, ease.out), drop = seg(t, 0.4, 0.58, ease.bounce);
         uncut.visible = t < 0.103; b.visible = w.o.visible = h.o.visible = !uncut.visible;
         q.copy(q0).slerp(new THREE.Quaternion(), roll); const dive = k * Math.sin(time * 1.5);
-        rig.quaternion.copy(q).multiply(z(k * 0.07 * Math.sin(time * 1.5 + 0.8))); rig.position.lerpVectors(start, rest, roll); rig.position.y += (1 - drop) * 0.9 * off + dive * 0.09; c.copy(rig.position);
+        rig.quaternion.copy(q).multiply(z(k * 0.07 * Math.sin(time * 1.5 + 0.8))); rig.position.lerpVectors(start, rest, roll); rig.position.y += (1 - drop) * 0.7 * off + k * 0.17 + dive * 0.09; c.copy(rig.position);
         stem.scale.setScalar(lerp(1, 0.28, seg(t, 0.4, 0.55)));
         for (const [i, o] of [[0, w], [1, h]]) {
-          const m = seg(t, 0.42 + i * 0.05, 0.76 + i * 0.05), out = i ? V(1.5 * off, -0.1 * off, 0.5 * off) : V(-0.9 * mouth, 0.75 * mouth, 0.3 * mouth);
-          A.p.copy(o.c).applyQuaternion(q0).add(start).add(out); if (!i) A.p.y += 0.9 * off; else { A.p.y = Math.max(0.25, A.p.y); } A.q = q0; B.p = o.to; B.q = o.q;
-          pose(o.o, A, B, m, 0.6, 1.6); const e = seg(t, 0.5 + i * 0.05, 0.76 + i * 0.05); o.o.morphTargetInfluences[0] = e; o.m.userData.u.uM.value = e;
+          const m = seg(t, 0.42 + i * 0.05, 0.76 + i * 0.05); A.p.copy(o.c).applyQuaternion(q0).add(start).add(V(1.5 * off, -0.1 * off, 0.5 * off)); A.p.y = Math.max(0.25, A.p.y); A.q = q0; B.p = o.to; B.q = o.q;
+          pose(o.o, A, B, m, 0.6, 1.6); if (!i) { const s = seg(t, 0.1, 0.74, (x) => x * x * (3 - 2 * x)); o.o.position.copy(over(s)); o.o.position.y += (1 - drop) * 0.7 * off * (1 - smooth(0.24, 0.5, s)); o.o.quaternion.copy(q0).slerp(o.q, smooth(0.36, 0.92, s)); } const e = seg(t, 0.46 + i * 0.05, 0.74 + i * 0.05); o.o.morphTargetInfluences[0] = e; o.m.userData.u.uM.value = e;
           // tail: a slow slap on the water
-          const s = k * 0.13 * Math.sin(time * 1.5 - 1); if (m === 1) { o.o.rotateZ(i ? -s : s); o.o.position.y = o.to.y + k * 0.1 * Math.sin(time * 1.5 - 0.6); }
+          const s = k * 0.13 * Math.sin(time * 1.5 - 1); if (m === 1) { o.o.rotateZ(i ? -s : s); o.o.position.y = o.to.y + k * (0.17 + 0.1 * Math.sin(time * 1.5 - 0.6)); }
         }
       },
     };

@@ -59,6 +59,10 @@ Every push to `main` rebuilds and publishes the live page (`.github/workflows/pa
 `/lab.html` on the dev server is a contact sheet of every piece at several moments. Try
 `?only=whale,boat&t=0,.5,1`, or add `&life=2` to see two seconds into the finished piece's own movement.
 
+`/overlap.html` rebuilds every part as a 3D solid at each moment and lists any that pass through each other, the
+board or the table. Try `/overlap.html?only=whale`, add `&sheets` to include leaf against leaf, or `&idle` to check
+the movement that plays once a piece is finished.
+
 | File | What it makes |
 | --- | --- |
 | `src/exhibits/*.js` | One file per picture. `pose(t, k, time)` places everything: `t` runs from fruit (0) to finished (1), `k` fades in the movement at the end |
@@ -67,4 +71,5 @@ Every push to `main` rebuilds and publishes the live page (`.github/workflows/pa
 | `src/core/look.js` | Skins and textures: peel, flesh, hessian, bark, leaves, beans |
 | `src/core/stage.js` | The wall, boards, lamps, light and shadows |
 | `src/main.js` | Camera, player, slider and controls |
+| `src/overlap.js` | The overlap checker behind `/overlap.html` |
 | `src/thumbs/` | Thumbnails, taken from the lab |

@@ -4,7 +4,8 @@ import { clamp, fbm, group, lerp, mesh, noise, rng, smooth, V } from './kit.js';
 import { canvas, paint, tex } from './look.js';
 
 export const SPACING = 17;
-const DIST = 34, FOV = 20;
+export const DIST = 34;
+const FOV = 20;
 
 function plywood() {
   // whitewashed grain: short dark pores, denser in some bands, bending gently around the figure of the wood

@@ -13,7 +13,7 @@ export default {
     const path = curve(LINE.map(([x, y], i) => P(x, y, 0.14 + 0.3 * (i / n)))), pts = LINE.map(([x, y]) => P(x, y)), len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + pts[i].distanceTo(pts[i - 1]));
     const width = profile(LINE.map((l, i) => [len[i] / len[n - 1], l[2]]));
     const rib = new Sweep(260, 14), cloth = mesh(rib.geo, hessian(), root), b = bean(root, 0), c = cherry(root), start = P(500, 500, 1.5), rest = P(443, 710, 0.62);
-    const burst = rays(root, [[579, 404, 583, 335], [633, 410, 660, 355], [652, 460, 722, 443], [663, 520, 722, 527], [640, 565, 688, 608]], '#a3a01c', 0.17), p = V(); let last = -1;
+    cloth.name = 'ribbon'; b.name = 'bean'; const burst = rays(root, [[579, 404, 583, 335], [633, 410, 660, 355], [652, 460, 722, 443], [663, 520, 722, 527], [640, 565, 688, 608]], '#a3a01c', 0.17), p = V(); let last = -1;
     return {
       root,
       pose(t, k, time) {

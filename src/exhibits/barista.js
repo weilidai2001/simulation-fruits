@@ -17,12 +17,12 @@ export default {
   build() {
     const root = group(), s = sack(root, 4.3, 4.9, undefined, 2), at = P(500, 530, 1.9); s.g.position.copy(at);
     const N = 220, A = outline(s.outline.map((p) => p.clone().add(V(at.x, at.y))), N, { from: V(-2, 9) }), B = outline(CUP.map(([x, y]) => P(x, y)), N, { round: 1, from: V(-2, 9) });
-    const cup = new Cloth(N, 0.09), cupM = mesh(cup.geo, hessian(), root), nose = bean(root, 1);
+    const cup = new Cloth(N, 0.09), cupM = mesh(cup.geo, hessian(), root), nose = bean(root, 1); nose.name = 'nose'; cupM.name = 'cup';
     const label = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 5.3), new THREE.MeshStandardMaterial({ map: words(), transparent: true, roughness: 1, depthWrite: false })); label.position.copy(P(503, 527, 0.13)); label.userData.noContact = true; label.receiveShadow = true; root.add(label);
     const hair = fruit({ roughness: 0.55, glowK: 0.04, bump: 'return .02*vnoise(vec3(p.y*2.,p.x*14.,p.z*14.));', surf: 'float n=vnoise(vec3(p.y*1.5,p.x*18.,p.z*18.)); col=mix(vec3(.016,.006,.004),vec3(.085,.028,.012),n*.8+.25*w); rough=.45;' });
     const pts = TASH.map(([x, y]) => P(x, y)), len = [0]; pts.forEach((p, i) => i && len.push(len[i - 1] + p.distanceTo(pts[i - 1]))); const width = profile(TASH.map((l, i) => [len[i] / len[len.length - 1], l[2]]));
-    const sides = [1, -1].map((m) => { const w = new Sweep(90, 18); return { m, w, o: mesh(w.geo, hair, root), c: curve(TASH.map(([x, y], i) => P(m > 0 ? x : 1006 - x, y, 0.3 - 0.06 * (i / TASH.length)))) }; });
-    const seeds = [0, 1].map(() => bean(root, 1)), burst = rays(root, [[368, 226, 306, 182], [434, 204, 392, 146], [503, 200, 502, 120], [569, 204, 598, 136], [640, 226, 700, 175]], '#dc9a14', 0.19), p = V(); let last = -1;
+    const sides = [1, -1].map((m) => { const w = new Sweep(90, 18); return { m, w, o: Object.assign(mesh(w.geo, hair, root), { name: `tash${m}` }), c: curve(TASH.map(([x, y], i) => P(m > 0 ? x : 1006 - x, y, 0.3 - 0.06 * (i / TASH.length)))) }; });
+    const seeds = [0, 1].map((_) => Object.assign(bean(root, 1), { name: `seed${_}` })), burst = rays(root, [[368, 226, 306, 182], [434, 204, 392, 146], [503, 200, 502, 120], [569, 204, 598, 136], [640, 226, 700, 175]], '#dc9a14', 0.19), p = V(); let last = -1;
     return {
       root,
       pose(t, k, time) {

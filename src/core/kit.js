@@ -45,11 +45,11 @@ export function rng(seed) {
 
 export const quat = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
 const _q = new THREE.Quaternion();
-/** Puts an object between two poses {p, q, s}. `lift` arcs the path towards the viewer. */
-export function pose(o, a, b, k, lift = 0, up = 0) {
+/** Puts an object between two poses {p, q, s}. `lift` arcs the path towards the viewer, `up` upwards, `side` to the right. */
+export function pose(o, a, b, k, lift = 0, up = 0, side = 0) {
   o.position.lerpVectors(a.p, b.p, k);
   const h = 4 * k * (1 - k);
-  o.position.z += lift * h; o.position.y += up * h;
+  o.position.z += lift * h; o.position.y += up * h; o.position.x += side * h;
   o.quaternion.copy(a.q ?? _q.identity()).slerp(b.q ?? _q.identity(), k);
   const sa = a.s ?? 1, sb = b.s ?? 1;
   o.scale.setScalar(lerp(sa, sb, k));
@@ -84,6 +84,9 @@ export function cast(f, c, d, max = 4) {
   for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (f(c.x + d.x * m, c.y + d.y * m, c.z + d.z * m) < 0) lo = m; else hi = m; }
   return (lo + hi) / 2;
 }
+
+/** The shape g (standing at `at`) with a seat cut into it for each neighbour {g, at}, so finished parts meet instead of overlapping. */
+export const without = (g, at, others, gap = 0.015) => (x, y, z) => { let m = g(x, y, z); for (const o of others) m = smax(m, gap - o.g(x + at.x - o.at.x, y + at.y - o.at.y, z + at.z - o.at.z), 0.03); return m; };
 
 /**
  * A solid that can turn into another. `f` is the piece as it sits inside the whole fruit and `g` the
@@ -268,6 +271,60 @@ export function nets(f, min, max, N) {
   geo.setIndex(idx); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   return withRest(geo);
 }
+
+/* ---------- crowds: parts that must go round each other ---------- */
+/** Closest points of two segments a-b and c-d (flat arrays with offsets). Returns the squared distance; N holds the direction from the second to the first. */
+const N3 = [0, 0, 0];
+function apart(A, i, B, j) {
+  const ux = A[i + 3] - A[i], uy = A[i + 4] - A[i + 1], uz = A[i + 5] - A[i + 2], vx = B[j + 3] - B[j], vy = B[j + 4] - B[j + 1], vz = B[j + 5] - B[j + 2], wx = A[i] - B[j], wy = A[i + 1] - B[j + 1], wz = A[i + 2] - B[j + 2];
+  const a = ux * ux + uy * uy + uz * uz, e = vx * vx + vy * vy + vz * vz, f = vx * wx + vy * wy + vz * wz, c = ux * wx + uy * wy + uz * wz, b = ux * vx + uy * vy + uz * vz; let s = 0, t = 0;
+  if (a < 1e-9) t = e < 1e-9 ? 0 : clamp(f / e); else if (e < 1e-9) s = clamp(-c / a); else { const d = a * e - b * b; s = d > 1e-9 ? clamp((b * f - c * e) / d) : 0.5; t = (b * s + f) / e; if (t < 0) { t = 0; s = clamp(-c / a); } else if (t > 1) { t = 1; s = clamp((b - c) / a); } }
+  N3[0] = wx + ux * s - vx * t; N3[1] = wy + uy * s - vy * t; N3[2] = wz + uz * s - vz * t; return N3[0] ** 2 + N3[1] ** 2 + N3[2] ** 2;
+}
+/**
+ * Keeps a crowd of moving parts out of each other. Every part is one or more capsules (a line with a thickness).
+ * At a row of moments the ones that touch are pushed apart, so their paths bend round instead of through.
+ *   caps(i, t): the capsules of part i on its planned path, [ax, ay, az, bx, by, bz, radius, ...]
+ *   give(i, t): how readily it steps aside, 0 (at rest, never moves) to 1
+ *   planes(t): surfaces nobody may cross, [[nx, ny, nz, d], ...] meaning n.p >= d
+ * Returns add(i, t, v), which adds the sidestep to v.
+ */
+export function untangle({ n, from = 0, to = 1, keys = 40, caps, give, planes = () => [], passes = 16, gap = 0.012 }) {
+  const K = keys + 1, off = Array.from({ length: K }, () => new Float32Array(n * 3)), all = [], W = [], P0 = [];
+  for (let k = 0; k < K; k++) {
+    const t = lerp(from, to, k / keys), list = Array.from({ length: n }, (_, i) => { const c = Float32Array.from(caps(i, t)); let x = 0, y = 0, z = 0, m = 0; for (let j = 0; j < c.length; j += 7) { x += (c[j] + c[j + 3]) / 2; y += (c[j + 1] + c[j + 4]) / 2; z += (c[j + 2] + c[j + 5]) / 2; m++; } x /= m; y /= m; z /= m; let r = 0; for (let j = 0; j < c.length; j += 7) for (const e of [j, j + 3]) r = Math.max(r, Math.hypot(c[e] - x, c[e + 1] - y, c[e + 2] - z) + c[j + 6]); return { c, x, y, z, r }; });
+    all.push(list); W.push(Float32Array.from(list, (_, i) => give(i, t))); P0.push(planes(t));
+  }
+  // which side of each other two parts were on a moment ago, so that a fast pair can't swap sides by passing through
+  let was = new Float32Array(n * n * 3), now = new Float32Array(n * n * 3);
+  const relax = (k, o, count) => {
+    const list = all[k], w = W[k]; for (let i = 0; i < n; i++) { const s = Math.min(1, w[i] * 5); o[i * 3] *= s; o[i * 3 + 1] *= s; o[i * 3 + 2] *= s; }
+    for (let it = 0; it < count; it++) {
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const ws = w[i] + w[j]; if (ws < 0.004) continue; const A = list[i], B = list[j], dx = A.x + o[i * 3] - B.x - o[j * 3], dy = A.y + o[i * 3 + 1] - B.y - o[j * 3 + 1], dz = A.z + o[i * 3 + 2] - B.z - o[j * 3 + 2], R = A.r + B.r + gap; if (dx * dx + dy * dy + dz * dz > R * R) continue;
+        let near = 1e9; for (let p = 0; p < A.c.length; p += 7) for (let q = 0; q < B.c.length; q += 7) {
+          const X = o[i * 3] - o[j * 3], Y = o[i * 3 + 1] - o[j * 3 + 1], Z = o[i * 3 + 2] - o[j * 3 + 2]; tmpA[0] = A.c[p] + X; tmpA[1] = A.c[p + 1] + Y; tmpA[2] = A.c[p + 2] + Z; tmpA[3] = A.c[p + 3] + X; tmpA[4] = A.c[p + 4] + Y; tmpA[5] = A.c[p + 5] + Z;
+          const r = A.c[p + 6] + B.c[q + 6] + gap, d2 = apart(tmpA, 0, B.c, q), at = (i * n + j) * 3, l = Math.sqrt(d2) || 1e-4; let deep = r - l;
+          N3[0] /= l; N3[1] /= l; N3[2] /= l; const side = was[at] * N3[0] + was[at + 1] * N3[1] + was[at + 2] * N3[2];
+          if (side < -0.1 && deep > 0) { N3[0] = was[at]; N3[1] = was[at + 1]; N3[2] = was[at + 2]; deep = r + l; } else if (-deep < near) { near = -deep; now[at] = N3[0]; now[at + 1] = N3[1]; now[at + 2] = N3[2]; }
+          if (deep <= 0) continue; const push = Math.min(deep, 0.3) * 0.9, a = (push * w[i]) / ws, b = (push * w[j]) / ws;
+          for (let e = 0; e < 3; e++) { o[i * 3 + e] += N3[e] * a; o[j * 3 + e] -= N3[e] * b; }
+        }
+      }
+      for (const [x, y, z, d] of P0[k]) for (let i = 0; i < n; i++) if (w[i] > 0.004) { const c = list[i].c; let deep = 0; for (let j = 0; j < c.length; j += 7) for (const e of [j, j + 3]) deep = Math.max(deep, d + c[j + 6] - (x * (c[e] + o[i * 3]) + y * (c[e + 1] + o[i * 3 + 1]) + z * (c[e + 2] + o[i * 3 + 2]))); if (deep > 0) { o[i * 3] += x * deep; o[i * 3 + 1] += y * deep; o[i * 3 + 2] += z * deep; } }
+    }
+    return o;
+  };
+  // walk through the moments, each starting from the one before, then smooth the paths and settle them again
+  const step = (k, o, count) => { now.fill(0); relax(k, o, count); [was, now] = [now, was]; };
+  for (let k = 0; k < K; k++) { if (k) off[k] = off[k - 1].map((v) => v * 0.95); step(k, off[k], passes); }
+  for (let r = 0; r < 2; r++) { const old = off.map((o) => o.slice()); for (let k = 1; k < K - 1; k++) for (let i = 0; i < n * 3; i++) off[k][i] = old[k][i] * 0.5 + (old[k - 1][i] + old[k + 1][i]) * 0.25; was.fill(0); for (let k = 0; k < K; k++) step(k, off[k], passes); }
+  return (i, t, v) => {
+    const x = clamp((t - from) / (to - from)) * keys, k = Math.min(keys - 1, Math.floor(x)), u = x - k, a = off[Math.max(0, k - 1)], b = off[k], c = off[k + 1], d = off[Math.min(keys, k + 2)], j = i * 3;
+    const f = (e) => { const p = a[j + e], q = b[j + e], r = c[j + e], s = d[j + e]; return q + 0.5 * u * (r - p + u * (2 * p - 5 * q + 4 * r - s + u * (3 * (q - r) + s - p))); }; v.x += f(0); v.y += f(1); v.z += f(2); return v;
+  };
+}
+const tmpA = new Float32Array(6);
 
 /** Evenly spread directions over a sphere. */
 export const fib = (i, n) => { const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963229728653; return V(Math.cos(a) * r, y, Math.sin(a) * r); };
